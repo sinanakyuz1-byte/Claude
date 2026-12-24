@@ -1,21 +1,22 @@
 import * as THREE from 'three';
-import { zaman, GUNES } from './efekt.js';
+import { zaman, GUNES, O } from './efekt.js';
 import { yerlestir, PARCA } from './dunya.js';
 
 const G = `vec3(${GUNES.x.toFixed(4)},${GUNES.y.toFixed(4)},${GUNES.z.toFixed(4)})`;
 // Yaprak malzemesi: rüzgârda sallanır, arkadan güneş alınca parlar
 export function yaprakMat(map, o = {}) {
-  const { yakinSil = 0, ruzgar = .05, gecir = .55, renk = 0xffffff, ton = .25, at = .4, dip = 0, normalYukari = 0 } = o;
+  const { kar = 'smoothstep(.30,.72,vNy*.42+vTon*.12+diffuseColor.g*1.5)*.92', yakinSil = 0, ruzgar = .05, gecir = .55, renk = 0xffffff, ton = .25, at = .4, dip = 0, normalYukari = 0 } = o;
   const m = new THREE.MeshLambertMaterial({ map, color: renk, alphaTest: at, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
-    s.uniforms.uT = zaman;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;attribute float aTon;varying float vTon;varying float vDip;')
+    s.uniforms.uT = zaman; s.uniforms.uKar = O.kar;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;attribute float aTon;varying float vTon;varying float vDip;varying float vNy;')
       .replace('#include <beginnormal_vertex>', normalYukari ? 'vec3 objectNormal=normalize(vec3(normal.x*.3,1.,normal.z*.3));' : '#include <beginnormal_vertex>')
-      .replace('#include <begin_vertex>', `vec3 transformed=position;vTon=aTon;vDip=${dip ? `clamp(position.y*${dip.toFixed(3)},0.,1.)` : '1.'};
+      .replace('#include <begin_vertex>', `vec3 transformed=position;vTon=aTon;vNy=normal.y;vDip=${dip ? `clamp(position.y*${dip.toFixed(3)},0.,1.)` : '1.'};
       {vec3 ip=vec3(instanceMatrix[3]);float f=uT*1.7+ip.x*.35+ip.z*.31;float k=${ruzgar.toFixed(3)}*position.y;transformed.x+=k*(sin(f)+.45*sin(f*2.7+position.z*2.));transformed.z+=k*.7*cos(f*.8+position.x*1.5);}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTon;varying float vDip;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTon;varying float vDip;varying float vNy;uniform float uKar;float gKb;')
       .replace('#include <alphatest_fragment>', `${yakinSil ? 'float yk=length(vViewPosition);if(yk<6.5&&fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))>smoothstep(2.2,6.5,yk))discard;' : ''}
-diffuseColor.a*=1.+.6*max(0.,length(fwidth(vMapUv))*512.*.12);\n#include <alphatest_fragment>\ndiffuseColor.rgb*=mix(vec3(1.-${ton.toFixed(2)},1.-${(ton * .55).toFixed(2)},1.-${(ton * .9).toFixed(2)}),vec3(1.+${(ton * .6).toFixed(2)},1.+${(ton * .25).toFixed(2)},.9),vTon);`)
+diffuseColor.a*=1.+.6*max(0.,length(fwidth(vMapUv))*512.*.12);\n#include <alphatest_fragment>\ndiffuseColor.rgb*=mix(vec3(1.-${ton.toFixed(2)},1.-${(ton * .55).toFixed(2)},1.-${(ton * .9).toFixed(2)}),vec3(1.+${(ton * .6).toFixed(2)},1.+${(ton * .25).toFixed(2)},.9),vTon);
+gKb=uKar*${kar};diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.85,.92),gKb);`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {vec3 gv=normalize((viewMatrix*vec4(${G},0.)).xyz);float a=pow(max(dot(-normalize(vViewPosition),gv),0.),2.);
@@ -23,7 +24,7 @@ diffuseColor.a*=1.+.6*max(0.,length(fwidth(vMapUv))*512.*.12);\n#include <alphat
        #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
        golge=receiveShadow?getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]):1.;
        #endif
-       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.05,1.18,.5)*(${gecir.toFixed(2)}*(.35+a*1.6))*mix(.12,1.,golge)*directionalLights[0].color*.42;
+       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.05,1.18,.5)*(1.-gKb*.8)*(${gecir.toFixed(2)}*(.35+a*1.6))*mix(.12,1.,golge)*directionalLights[0].color*.42;
        float ao=mix(.42,1.,vDip);reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(.55,1.,vDip);}`);
   };
   return m;
@@ -59,12 +60,12 @@ export class Bitkiler {
     this.sahne = sahne; this.parca = new Map(); this.kume = []; this.oran = 1; const g = {}; doga.traverse(o => { if (o.isMesh) g[o.name] = o.geometry; });
     let cg = g.cimen; const cm = D.cimen;
     const ekle = (tur, geo, mat, max, yakin, uzak, golge, al = true) => { const q = geoHazir(geo, max), m = new THREE.InstancedMesh(q, mat, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = golge; m.receiveShadow = al; m.count = 0; sahne.add(m); this.kume.push({ tur, m, yakin, uzak, max, ton: q.attributes.aTon }); };
-    cg = cg.clone().scale(1.55, 1, 1.55); ekle('cim', cg, yaprakMat(cm, { ruzgar: .09, gecir: .4, renk: 0xb4cb86, ton: .24, at: .3, dip: .75, normalYukari: 1 }), 14000, 0, 62, false);
-    ekle('egrelti', egreltiGeo(), yaprakMat(egreltiDoku(), { ruzgar: .07, gecir: .8, ton: .3, at: .4, dip: 1.6 }), 700, 0, 85, true);
+    cg = cg.clone().scale(1.55, 1, 1.55); ekle('cim', cg, yaprakMat(cm, { kar: '.8*smoothstep(.25,.85,vDip+vTon*.2)', ruzgar: .09, gecir: .4, renk: 0xb4cb86, ton: .24, at: .3, dip: .75, normalYukari: 1 }), 14000, 0, 62, false);
+    ekle('egrelti', egreltiGeo(), yaprakMat(egreltiDoku(), { kar: '.75*smoothstep(.2,.9,vDip)', ruzgar: .07, gecir: .8, ton: .3, at: .4, dip: 1.6 }), 700, 0, 85, true);
     const cm1 = yaprakMat(D.ash, { yakinSil: 1, ruzgar: .03, gecir: .6, renk: 0xb9c48a, ton: .3, dip: 1.1 }), km = yaprakMat(komarDoku(D.ash.image), { yakinSil: 1, ruzgar: .03, gecir: .6, ton: .25, dip: 1.1 });
     ekle('cali', g.cali_leaf, cm1, 160, 0, 95, true); ekle('komar', g.cali_leaf, km, 120, 0, 95, true);
     const kaya = new THREE.MeshStandardMaterial({ map: D.kaya, normalMap: D.kayaN, roughness: .92, color: 0xb4b5a4 }); D.kaya.repeat.set(2, 2);
-    kaya.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vYk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYk=normalize(mat3(instanceMatrix)*normal).y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vYk;').replace('#include <color_fragment>', '#include <color_fragment>\nfloat ys=smoothstep(.35,.85,vYk+(diffuseColor.g-.3)*.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.135,.03)*(.6+diffuseColor.g*2.),ys*.85);'); };
+    kaya.onBeforeCompile = s => { s.uniforms.uKar = O.kar; s.uniforms.uIslak = O.islak; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vYk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvYk=normalize(mat3(instanceMatrix)*normal).y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vYk;uniform float uKar,uIslak;float gK;').replace('#include <color_fragment>', '#include <color_fragment>\nfloat ys=smoothstep(.35,.85,vYk+(diffuseColor.g-.3)*.9);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.135,.03)*(.6+diffuseColor.g*2.),ys*.85*(1.-uIslak*.0));diffuseColor.rgb*=1.-.45*uIslak;gK=uKar*smoothstep(.30,.62,vYk+(diffuseColor.g-.25)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.91),gK);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.3,uIslak*.75);'); };
     for (const i of [1, 2, 3]) ekle('kaya' + i, g['kaya' + i], kaya, 150, 0, 130, true);
     const agac = { ladin1: ['pine', 'pine', 0x93a677, .75], ladin2: ['pine', 'pine', 0x849a72, .75], kayin: ['ash', 'oak', 0xb4bd74, .6], kayin2: ['oak', 'oak', 0xa3ac6c, .6] };
     for (const t in agac) {
@@ -84,9 +85,10 @@ export class Bitkiler {
     const geo = new THREE.PlaneGeometry(2 * w, h); geo.translate(0, h / 2, 0);
     const mat = new THREE.MeshBasicMaterial({ map: rt.texture, alphaTest: .35 });
     mat.onBeforeCompile = q => {
+      q.uniforms.uKar = O.kar; q.uniforms.uUzak = O.uzak;
       q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTon;varying float vTon;varying float vX;')
         .replace('#include <project_vertex>', `vTon=aTon;vX=uv.x*2.-1.;vec3 ip=vec3(instanceMatrix[3]);float ol=length(vec3(instanceMatrix[1]));vec2 yy=normalize(cameraPosition.xz-ip.xz);vec3 wp=ip+vec3(yy.y,0.,-yy.x)*position.x*ol*(aTon>.5?1.:-1.)+vec3(0.,position.y*ol,0.);vec4 mvPosition=viewMatrix*vec4(wp,1.);gl_Position=projectionMatrix*mvPosition;`);
-      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTon;varying float vX;').replace('#include <map_fragment>', `vec4 dk=texture2D(map,vMapUv);diffuseColor=vec4(dk.rgb*dk.rgb*mix(vec3(.75,.85,.78),vec3(1.2,1.12,.85),vTon)*1.55,dk.a*1.15);`);
+      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTon;varying float vX;uniform float uKar,uUzak;').replace('#include <map_fragment>', `vec4 dk=texture2D(map,vMapUv);diffuseColor=vec4(dk.rgb*dk.rgb*mix(vec3(.75,.85,.78),vec3(1.2,1.12,.85),vTon)*1.55,dk.a*1.15);float kb=uKar*smoothstep(.24,.50,dk.g+vTon*.05);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.44,.50)*(.35+dk.g*1.5),kb)*uUzak;`);
     };
     return { geo, mat };
   }
@@ -96,7 +98,7 @@ export class Bitkiler {
   doldur(cx, cz, fx, fz) {
     const m = this.tmp ??= new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
     for (const K of this.kume) {
-      let n = 0; const ek = K.tur === 'cim' ? this.oran : 1, uz = K.uzak * (K.tur === 'cim' ? .55 + .45 * this.oran : 1), u2 = uz * uz, y2 = K.yakin * K.yakin, A = K.m.instanceMatrix.array, T = K.ton.array;
+      let n = 0; const kr = O.kar.value, ek = K.tur === 'cim' ? this.oran * (kr ? .42 : 1) : K.tur === 'egrelti' && kr ? .4 : 1, uz = K.uzak * (K.tur === 'cim' ? .55 + .45 * this.oran : 1), u2 = uz * uz, y2 = K.yakin * K.yakin, A = K.m.instanceMatrix.array, T = K.ton.array;
       for (const [k, v] of this.parca) {
         const dz = Math.max(0, Math.abs(-(k + .5) * PARCA - cz) - PARCA / 2); if (dz > uz) continue; const L = v.L[K.tur];
         for (let i = 0; i < L.length && n < K.max; i += 6) {
