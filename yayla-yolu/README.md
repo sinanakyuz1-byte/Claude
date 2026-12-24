@@ -10,7 +10,7 @@ Tarayıcıda çalışan 3D sürüş oyunu. Yüklü bir minibüsle sisli Karadeni
 | Gaz / fren ve geri | ↑ ↓ / W S | Gaz, Fren | R2 / L2 |
 | Kamera, yola dön, korna, mola | C, R, H, P | Sağ üst düğmeler | |
 
-**Kod:** `js/dunya.js` yol, arazi ve yerleşim · `js/minibus.js` model, süspansiyon ve yük fiziği · `js/efekt.js` sis, gökyüzü, son işlem · `js/bitki.js` bitki çizimi · `js/koy.js` evler ve direkler · `js/ses.js` sesler · `js/oyun.js` ana döngü. `tools/bake.*` ağaç ve kaya paketini (`assets/doga.glb`) üretir.
+**Kod:** `js/dunya.js` yol, arazi ve yerleşim · `js/minibus.js` model, süspansiyon ve yük fiziği · `js/efekt.js` sis, gökyüzü, son işlem · `js/bitki.js` bitki çizimi · `js/koy.js` evler ve direkler · `js/ses.js` sesler · `js/oyun.js` ana döngü. `tools/bake.*` ağaç ve kaya paketini (`assets/doga.json`) üretir.
 
 ## Hazır malzemeler ve lisansları
 

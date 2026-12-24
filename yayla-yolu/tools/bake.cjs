@@ -5,4 +5,4 @@ const s=http.createServer((q,r)=>{let u=decodeURI(q.url.split('?')[0]),f=u==='/'
  if(!f||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm'}[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)}).listen(0,async()=>{
  const b=await chromium.launch(),p=await b.newPage();p.on('console',m=>console.log(m.text()));p.on('pageerror',e=>console.log('ERR',e.message));
  await p.goto('http://localhost:'+s.address().port);await p.waitForFunction(()=>window.out,null,{timeout:90000});
- const o=await p.evaluate(()=>window.out);console.log(o.info.join('\n'));fs.writeFileSync(out,Buffer.from(o.b64,'base64'));await b.close();s.close()});
+ const o=await p.evaluate(()=>window.out);console.log(o.info.join('\n'));fs.writeFileSync(out,JSON.stringify({glb:o.b64}));await b.close();s.close()});

@@ -31,6 +31,7 @@ tree('kayin2','Oak Medium',{seed:9,branch:{children:{0:6,1:4,2:2},sections:{0:6,
 tree('cali','Bush 1',{seed:3,branch:{children:{0:4,1:3,2:2},sections:{0:3,1:2,2:2,3:2},segments:{0:3,1:3,2:3,3:3}},leaves:{count:9,size:4}},1.7,.2);
 const L=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('/three/examples/jsm/libs/draco/'));
 for(const i of [1,2,3]){const g=await L.loadAsync(`/ez/src/app/public/rock${i}.glb`);g.scene.traverse(o=>{if(o.isMesh){let q=o.geometry.clone();q.deleteAttribute('normal');q=mergeVertices(q,1e-3);q=new SimplifyModifier().modify(q,Math.floor(q.attributes.position.count*.62));q.computeVertexNormals();const m=new THREE.Mesh(q,new THREE.MeshBasicMaterial());m.name='kaya'+i;scene.add(m);info.push([m.name,q.index.count/3])}})}
+{const g=await L.loadAsync('/ez/src/app/public/grass.glb');g.scene.traverse(o=>{if(o.isMesh){const m=new THREE.Mesh(o.geometry,new THREE.MeshBasicMaterial());m.name='cimen';scene.add(m)}})}
 const buf=await new GLTFExporter().parseAsync(scene,{binary:true,onlyVisible:false});
 window.out={info,b64:btoa(Array.from(new Uint8Array(buf),c=>String.fromCharCode(c)).join(''))};
 </script>

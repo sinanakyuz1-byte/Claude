@@ -13,8 +13,8 @@ const azHareket = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const oku = (k, v) => { try { return localStorage.getItem('yayla.' + k) ?? v; } catch { return v; } }, yaz = (k, v) => { try { localStorage.setItem('yayla.' + k, v); } catch {} };
 
 // ---------- Yükleme
-const DOSYA = { doga: 'doga.glb', cimM: 'cim.glb', camur: 'camur_c.webp', camurN: 'camur_n.webp', orman: 'orman_c.webp', cim: 'cim_c.webp', kaya: 'kaya_c.webp', kayaN: 'kaya_n.webp', tahta: 'tahta_c.webp', tahtaN: 'tahta_n.webp', kabuk_oak: 'kabuk_oak.webp', kabuk_pine: 'kabuk_pine.webp', ash: 'yaprak_ash.webp', oak: 'yaprak_oak.webp', pine: 'yaprak_pine.webp' };
-const BOYUT = 4.2e6; let inen = 0;
+const DOSYA = { doga: 'doga.json', cimen: 'cimen.webp', camur: 'camur_c.webp', camurN: 'camur_n.webp', orman: 'orman_c.webp', cim: 'cim_c.webp', kaya: 'kaya_c.webp', kayaN: 'kaya_n.webp', tahta: 'tahta_c.webp', tahtaN: 'tahta_n.webp', kabuk_oak: 'kabuk_oak.webp', kabuk_pine: 'kabuk_pine.webp', ash: 'yaprak_ash.webp', oak: 'yaprak_oak.webp', pine: 'yaprak_pine.webp' };
+const BOYUT = 4.7e6; let inen = 0;
 async function indir(ad) {
   const r = await fetch('assets/' + ad); if (!r.ok) throw Error(ad + ' ' + r.status); const o = r.body.getReader(), P = [];
   for (;;) { const { done, value } = await o.read(); if (done) break; P.push(value); inen += value.length; $('dolu').style.width = Math.min(96, inen / BOYUT * 100) + '%'; }
@@ -23,7 +23,7 @@ async function indir(ad) {
 async function yukle() {
   const D = {}, gl = new GLTFLoader(), RENK = /N$/;
   await Promise.all(Object.entries(DOSYA).map(async ([k, ad]) => {
-    const b = await indir(ad); if (ad.endsWith('.glb')) { D[k] = (await gl.parseAsync(await b.arrayBuffer(), '')).scene; return; }
+    const b = await indir(ad); if (ad.endsWith('.json')) { const v = atob(JSON.parse(await b.text()).glb), q = new Uint8Array(v.length); for (let i = 0; i < v.length; i++) q[i] = v.charCodeAt(i); D[k] = (await gl.parseAsync(q.buffer, '')).scene; return; }
     const t = new THREE.Texture(await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; if (!RENK.test(k)) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 6; t.needsUpdate = true; D[k] = t;
   })); return D;
 }
@@ -85,7 +85,7 @@ async function basla() {
 
   // Arazi parçaları
   const am = araziMat(D), ai = new THREE.BufferAttribute(araziIndeks(), 1), parcalar = new Map(); let engel = [];
-  const bitki = new Bitkiler(sahne, D.doga, D.cimM, D, r, dokunmatik ? 44 : 60);
+  const bitki = new Bitkiler(sahne, D.doga, D, r, dokunmatik ? 44 : 60);
   const parcaYap = k => { const v = araziVeri(k), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(v.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(v.N, 3)); g.setAttribute('kar', new THREE.BufferAttribute(v.M, 3)); g.setIndex(ai); g.computeBoundingSphere(); const m = new THREE.Mesh(g, am); m.receiveShadow = true; sahne.add(m); parcalar.set(k, m); bitki.yukle(k); };
   const ILERI = 9, GERI = 2; let merkez = null;
   const parcaGuncel = (z, hepsi) => {

@@ -55,9 +55,9 @@ function komarDoku(img) {   // mor ormangülü (komar): hazır yaprak dokusunun 
 const geoHazir = (g, max) => { const q = g.clone(); q.setAttribute('aTon', new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage)); return q; };
 
 export class Bitkiler {
-  constructor(sahne, doga, cim, D, r, LOD = 62) {
+  constructor(sahne, doga, D, r, LOD = 62) {
     this.sahne = sahne; this.parca = new Map(); this.kume = []; this.oran = 1; const g = {}; doga.traverse(o => { if (o.isMesh) g[o.name] = o.geometry; });
-    let cg, cm; cim.traverse(o => { if (o.isMesh) { cg = o.geometry; cm = o.material.map; } }); cm.anisotropy = 4;
+    let cg = g.cimen; const cm = D.cimen;
     const ekle = (tur, geo, mat, max, yakin, uzak, golge, al = true) => { const q = geoHazir(geo, max), m = new THREE.InstancedMesh(q, mat, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = golge; m.receiveShadow = al; m.count = 0; sahne.add(m); this.kume.push({ tur, m, yakin, uzak, max, ton: q.attributes.aTon }); };
     cg = cg.clone().scale(1.55, 1, 1.55); ekle('cim', cg, yaprakMat(cm, { ruzgar: .09, gecir: .4, renk: 0xb4cb86, ton: .24, at: .3, dip: .75, normalYukari: 1 }), 14000, 0, 62, false);
     ekle('egrelti', egreltiGeo(), yaprakMat(egreltiDoku(), { ruzgar: .07, gecir: .8, ton: .3, at: .4, dip: 1.6 }), 700, 0, 85, true);
